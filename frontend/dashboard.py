@@ -1,51 +1,19 @@
 import httpx
 import pandas as pd
 import streamlit as st
+from api_client import APIClient
 
-API_URL = "http://127.0.0.1:8000"
-
-
-def api_get(path: str, params: dict | None = None):
-    with httpx.Client(timeout=10.0) as client:
-        r = client.get(f"{API_URL}{path}", params=params)
-        r.raise_for_status()
-        return r.json()
-
-
-def api_post(path: str, data: dict):
-    with httpx.Client(timeout=10.0) as client:
-        r = client.post(f"{API_URL}{path}", json=data)
-        r.raise_for_status()
-        return r.json()
-
-
-def api_put(path: str, data: dict):
-    with httpx.Client(timeout=10.0) as client:
-        r = client.put(f"{API_URL}{path}", json=data)
-        r.raise_for_status()
-        return r.json()
-
-
-def api_patch(path: str):
-    with httpx.Client(timeout=10.0) as client:
-        r = client.patch(f"{API_URL}{path}")
-        r.raise_for_status()
-        return r.json()
-
-
-def api_delete(path: str):
-    with httpx.Client(timeout=10.0) as client:
-        r = client.delete(f"{API_URL}{path}")
-        r.raise_for_status()
-
+api = APIClient()
 
 st.set_page_config(page_title="IMS Dashboard", page_icon="📦", layout="wide")
 st.title("📦 Inventory Management System")
 
 try:
-    metrics = api_get("/products/metrics/summary")
+    metrics = api.get("/products/metrics/summary")
 except Exception as exc:
-    st.error(f"Cannot connect to backend at {API_URL}. Is the API running?  \n`{exc}`")
+    st.error(
+        f"Cannot connect to backend at {api.base_url}. Is the API running?  \n`{exc}`"
+    )
     st.stop()
 
 col1, col2, col3 = st.columns(3)
@@ -70,7 +38,7 @@ try:
         params["search"] = search
     if category_filter:
         params["category"] = category_filter
-    products: list[dict] = api_get("/products/", params=params or None)
+    products: list[dict] = api.get("/products/", params=params or None)
 except Exception as exc:
     st.error(f"Failed to load products: {exc}")
     products = []
@@ -104,7 +72,7 @@ if products:
         st.markdown("**Quick Restock**")
         if st.button("➕ Restock +10 units", type="primary", use_container_width=True):
             try:
-                api_patch(f"/products/{selected_id}/restock")
+                api.patch(f"/products/{selected_id}/restock")
                 st.success("Restocked! Stock increased by 10.")
                 st.rerun()
             except Exception as exc:
@@ -123,7 +91,7 @@ if products:
                 new_category = st.text_input("Category", value=selected["category"])
                 if st.form_submit_button("Save changes", use_container_width=True):
                     try:
-                        api_put(
+                        api.put(
                             f"/products/{selected_id}",
                             {
                                 "name": new_name,
@@ -146,7 +114,7 @@ if products:
             )
             if st.button("Confirm delete", type="secondary", use_container_width=True):
                 try:
-                    api_delete(f"/products/{selected_id}")
+                    api.delete(f"/products/{selected_id}")
                     st.success("Product deleted.")
                     st.rerun()
                 except Exception as exc:
@@ -175,7 +143,7 @@ with st.form("add_form"):
             st.error("All fields marked * are required.")
         else:
             try:
-                api_post(
+                api.post(
                     "/products/",
                     {
                         "name": name.strip(),
